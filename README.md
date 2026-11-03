@@ -317,7 +317,7 @@ SENTINELAI/
 
 ---
 
-## 10. Security & Responsible Disclosure
+## 10. Security & Responsible Disclosure.
 
 Please review [SECURITY.md](SECURITY.md) for vulnerability reporting guidelines. To report security vulnerabilities, contact **security@sentinelai.io**.
 
