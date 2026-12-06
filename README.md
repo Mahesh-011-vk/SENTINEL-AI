@@ -23,12 +23,12 @@
 
 ## Live Cloud Deployment
 
-SentinelAI's Next.js web console is deployed on **Vercel** and connected to this repository:
+SentinelAI runs live across **Vercel** (Next.js frontend) + **Railway** (FastAPI API & PostgreSQL):
 
 | Service | Endpoint | Description |
 | :--- | :--- | :--- |
-| **Vercel Production UI** | [https://sentinel-ai-snowy-eta.vercel.app](https://sentinel-ai-snowy-eta.vercel.app) | Editorial bento & frosted-glass security console (connect `NEXT_PUBLIC_API_URL` to your FastAPI host) |
-| **Local API / Swagger Docs** | `http://localhost:8001/docs` | OpenAPI / Swagger interactive control-plane testbed when running FastAPI locally |
+| **Vercel Production UI** | [https://sentinel-ai-snowy-eta.vercel.app](https://sentinel-ai-snowy-eta.vercel.app) | Editorial bento & frosted-glass security console with 1-click access & custom tenant sign-up |
+| **Railway FastAPI Backend** | [https://sentinelai-backend-production-b30a2c17.up.railway.app/docs](https://sentinelai-backend-production-b30a2c17.up.railway.app/docs) | Live production OpenAPI / Swagger control plane backed by PostgreSQL with Alembic + RLS |
 | **GitHub Repository** | [https://github.com/Mahesh-011-vk/SENTINEL-AI](https://github.com/Mahesh-011-vk/SENTINEL-AI) | Full source code, Alembic migrations, security engines, and CI/CD workflows |
 
 ---
