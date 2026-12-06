@@ -15,7 +15,7 @@ def test_deterministic_risk_critical_scenario():
     assert score == 100.0
     assert level == RiskLevel.CRITICAL
     assert "Risk score 100.0" in rationale
-    assert breakdown["engine_version"] == "1.0.0"
+    assert breakdown["engine_version"] == "1.1.0"
 
 
 def test_deterministic_risk_low_internal_scenario():

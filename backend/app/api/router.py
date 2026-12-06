@@ -10,7 +10,11 @@ from app.api.v1 import (
     audit,
     ai,
     reports,
-    remediation
+    remediation,
+    intelligence,
+    governance,
+    websites,
+    inspect,
 )
 
 api_router = APIRouter()
@@ -26,3 +30,7 @@ api_router.include_router(audit.router, prefix="/audit", tags=["Security Audit T
 api_router.include_router(ai.router, prefix="/ai", tags=["AI Security Intelligence"])
 api_router.include_router(reports.router, tags=["Reporting & Compliance"])
 api_router.include_router(remediation.router, tags=["Remediation & Verification"])
+api_router.include_router(intelligence.router, tags=["Discovery, Threat Intel & Correlation"])
+api_router.include_router(governance.router, tags=["Governance, Monitoring & Webhooks"])
+api_router.include_router(websites.router, prefix="/websites", tags=["Website Security Assessments"])
+api_router.include_router(inspect.router, prefix="/inspect", tags=["Inspect Anything Universal Engine"])

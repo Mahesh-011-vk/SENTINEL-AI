@@ -23,11 +23,22 @@ class TenantResponse(TenantBase):
 
 class UserRegister(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=8, description="Minimum 8 characters")
+    password: str = Field(..., min_length=8, max_length=128, description="Minimum 8 characters")
+    full_name: str = Field(..., min_length=2, max_length=255)
+    role: Optional[UserRole] = Field(
+        default=None,
+        description="Restricted on public signup; SUPERADMIN is forbidden and joining existing tenants requires invite."
+    )
+    tenant_name: Optional[str] = Field(None, description="Tenant name for new organization")
+    tenant_id: Optional[str] = Field(None, description="Forbidden on public signup; admin provisioning required")
+
+
+class UserProvisionRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=255)
     role: UserRole = UserRole.ENGINEER
-    tenant_name: Optional[str] = Field(None, description="Optional tenant name for new organization")
-    tenant_id: Optional[str] = Field(None, description="Existing tenant ID if joining team")
+    tenant_id: Optional[str] = None
 
 
 class UserLogin(BaseModel):
@@ -35,9 +46,19 @@ class UserLogin(BaseModel):
     password: str
 
 
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: Optional[str] = None
+
+
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
+    expires_in: int
     user_id: str
     email: str
     role: UserRole

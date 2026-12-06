@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from sqlalchemy import String, ForeignKey, Enum, DateTime, Integer, Text, Float
+from sqlalchemy import String, ForeignKey, Enum, DateTime, Integer, Text, Float, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base, TimestampMixin, generate_uuid
 
@@ -23,6 +23,13 @@ class ScanStatus(str, enum.Enum):
     CANCELLED = "CANCELLED"
 
 
+class AssessmentMode(str, enum.Enum):
+    BLACK_BOX = "BLACK_BOX"
+    GRAY_BOX = "GRAY_BOX"
+    WHITE_BOX = "WHITE_BOX"
+    CONTINUOUS = "CONTINUOUS"
+
+
 class ScannerName(str, enum.Enum):
     SEMGREP = "SEMGREP"
     OSV_SCANNER = "OSV_SCANNER"
@@ -30,6 +37,19 @@ class ScannerName(str, enum.Enum):
     OWASP_ZAP = "OWASP_ZAP"
     CONFIG_AUDIT = "CONFIG_AUDIT"
     API_SPEC_AUDIT = "API_SPEC_AUDIT"
+    GRAPHQL_API_AUDIT = "GRAPHQL_API_AUDIT"
+    IAC_AUDIT = "IAC_AUDIT"
+    DISCOVERY_ENGINE = "DISCOVERY_ENGINE"
+    AI_SECURITY_AUDIT = "AI_SECURITY_AUDIT"
+    IAM_AUDIT = "IAM_AUDIT"
+    WEB_ACTIVE_AUDIT = "WEB_ACTIVE_AUDIT"
+    MOBILE_AUDIT = "MOBILE_AUDIT"
+    CLOUD_INFRA_AUDIT = "CLOUD_INFRA_AUDIT"
+    DATABASE_AUDIT = "DATABASE_AUDIT"
+    WEBSITE_PASSIVE = "WEBSITE_PASSIVE"
+    NUCLEI = "NUCLEI"
+    TESTSSL = "TESTSSL"
+    NMAP = "NMAP"
     MOCK_SCANNER = "MOCK_SCANNER"
 
 
@@ -48,8 +68,12 @@ class ScanJob(Base, TimestampMixin):
     asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True)
     triggered_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     scan_type: Mapped[ScanType] = mapped_column(Enum(ScanType), default=ScanType.FULL, nullable=False)
+    assessment_mode: Mapped[AssessmentMode] = mapped_column(
+        Enum(AssessmentMode), default=AssessmentMode.WHITE_BOX, nullable=False
+    )
     status: Mapped[ScanStatus] = mapped_column(Enum(ScanStatus), default=ScanStatus.PENDING, nullable=False, index=True)
     error_message: Mapped[str] = mapped_column(Text, nullable=True)
+    coverage_summary_json: Mapped[dict] = mapped_column(JSON, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
 

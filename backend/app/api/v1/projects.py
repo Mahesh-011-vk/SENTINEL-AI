@@ -1,7 +1,7 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent
+from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent, require_roles
 from app.models.user import User, UserRole
 from app.models.project import Project
 from app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse
@@ -30,7 +30,7 @@ def list_projects(
 def create_project(
     payload: ProjectCreate,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """Create a new security project within tenant boundary."""
@@ -80,7 +80,7 @@ def update_project(
     project_id: str,
     payload: ProjectUpdate,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """Update project details."""
@@ -137,7 +137,7 @@ def get_project_sbom(
 def evaluate_project_policy(
     project_id: str,
     payload: Optional[PolicyConfig] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """

@@ -10,6 +10,9 @@ class AssetType(str, enum.Enum):
     WEB_APPLICATION = "WEB_APPLICATION"
     CONTAINER_IMAGE = "CONTAINER_IMAGE"
     API_ENDPOINT = "API_ENDPOINT"
+    MOBILE_APP = "MOBILE_APP"
+    CLOUD_INFRA = "CLOUD_INFRA"
+    DATABASE = "DATABASE"
 
 
 class EnvironmentType(str, enum.Enum):

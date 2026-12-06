@@ -1,9 +1,10 @@
 import json
 import shutil
-import subprocess
 import time
 import hashlib
 from typing import Optional, Dict, Any, Tuple
+from app.config import settings
+from app.core.sandbox import SandboxedSubprocessRunner
 from app.scanners.base import BaseScannerAdapter, ScannerResult, NormalizedFindingData
 from app.scanners.mock_adapter import MockScannerAdapter
 from app.models.scan import ScannerName, ScannerExecutionStatus
@@ -14,7 +15,7 @@ from app.core.redactor import SecretRedactor
 class SemgrepSASTAdapter(BaseScannerAdapter):
     """
     Adapter integrating Semgrep for static application security testing.
-    Executes binary via argument arrays with zero shell interpolation.
+    Executes inside SandboxedSubprocessRunner with stripped secrets and no shell.
     """
 
     def __init__(self):
@@ -29,8 +30,10 @@ class SemgrepSASTAdapter(BaseScannerAdapter):
         if not self._binary:
             return False, "Semgrep CLI not installed on host"
         try:
-            res = subprocess.run([self._binary, "--version"], capture_output=True, text=True, timeout=5)
-            return True, res.stdout.strip()
+            res = SandboxedSubprocessRunner.run([self._binary, "--version"], timeout_seconds=10)
+            if res.returncode == 0 and res.stdout.strip():
+                return True, res.stdout.strip()
+            return False, res.stderr.strip() or "Semgrep check failed"
         except Exception as e:
             return False, f"Failed checking Semgrep: {str(e)}"
 
@@ -42,8 +45,18 @@ class SemgrepSASTAdapter(BaseScannerAdapter):
     ) -> ScannerResult:
         is_avail, ver = self.check_availability()
         if not is_avail:
-            # Graceful test double fallback
-            return self._mock.scan(target, timeout_seconds, options)
+            if settings.ALLOW_MOCK_SCANNERS:
+                return self._mock.scan(target, timeout_seconds, options)
+            return ScannerResult(
+                scanner_name=self.name,
+                scanner_version=ver,
+                status=ScannerExecutionStatus.SKIPPED,
+                exit_code=127,
+                execution_time_seconds=0.0,
+                error_log="Semgrep binary not installed on worker and ALLOW_MOCK_SCANNERS is disabled.",
+                findings=[],
+                is_emulated=False
+            )
 
         start_time = time.time()
         cmd = [
@@ -55,15 +68,8 @@ class SemgrepSASTAdapter(BaseScannerAdapter):
             target
         ]
 
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                shell=False
-            )
-        except subprocess.TimeoutExpired:
+        proc = SandboxedSubprocessRunner.run(cmd, timeout_seconds=timeout_seconds)
+        if proc.timed_out:
             return ScannerResult(
                 scanner_name=self.name,
                 scanner_version=ver,
@@ -73,18 +79,7 @@ class SemgrepSASTAdapter(BaseScannerAdapter):
                 error_log=f"Semgrep execution timed out after {timeout_seconds} seconds.",
                 findings=[]
             )
-        except Exception as e:
-            return ScannerResult(
-                scanner_name=self.name,
-                scanner_version=ver,
-                status=ScannerExecutionStatus.FAILED,
-                exit_code=1,
-                execution_time_seconds=round(time.time() - start_time, 3),
-                error_log=f"Failed executing Semgrep subprocess: {str(e)}",
-                findings=[]
-            )
 
-        # Parse JSON output
         findings = []
         try:
             data = json.loads(proc.stdout)
@@ -96,8 +91,7 @@ class SemgrepSASTAdapter(BaseScannerAdapter):
                 end_line = r.get("end", {}).get("line", 1)
                 raw_lines = r.get("extra", {}).get("lines", "")
                 sanitized_snippet = SecretRedactor.redact(raw_lines)
-                
-                # Deduplication fingerprint
+
                 fp_raw = f"SAST:{check_id}:{path}:{start_line}"
                 fp = hashlib.sha256(fp_raw.encode("utf-8")).hexdigest()
 
@@ -112,7 +106,7 @@ class SemgrepSASTAdapter(BaseScannerAdapter):
                 cwe_meta = r.get("extra", {}).get("metadata", {}).get("cwe")
                 cwe_id = None
                 if isinstance(cwe_meta, list) and cwe_meta:
-                    cwe_id = cwe_meta[0]
+                    cwe_id = str(cwe_meta[0])
                 elif isinstance(cwe_meta, str):
                     cwe_id = cwe_meta
 

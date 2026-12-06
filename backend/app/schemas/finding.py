@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, ConfigDict
 from app.models.finding import FindingCategory, FindingSeverity, RiskLevel, FindingStatus
 
@@ -40,6 +40,15 @@ class FindingResponse(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     created_at: datetime
+    detection_method: Optional[str] = "STATIC_OR_RULE"
+    validation_status: Optional[str] = "DETECTED"
+    confidence: Optional[str] = "MEDIUM"
+    affected_url: Optional[str] = None
+    http_evidence_json: Optional[Dict[str, Any]] = None
+    business_impact: Optional[str] = None
+    technical_impact: Optional[str] = None
+    remediation_guidance: Optional[str] = None
+    references_json: Optional[List[str]] = None
     evidence: List[FindingEvidenceResponse] = []
 
 

@@ -1,8 +1,8 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent
-from app.models.user import User
+from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent, require_roles
+from app.models.user import User, UserRole
 from app.models.project import Project
 from app.models.finding import (
     Finding,
@@ -63,7 +63,7 @@ def update_finding_status(
     finding_id: str,
     payload: StatusTransitionRequest,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """

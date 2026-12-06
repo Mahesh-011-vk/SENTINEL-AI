@@ -1,8 +1,9 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.config import settings
+from app.core.observability import ObservabilityMiddleware, metrics_registry
 from app.database import Base, engine
 import app.models  # Ensure all models are registered
 from app.api.router import api_router
@@ -38,8 +39,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
-# Initialize database schema tables
-Base.metadata.create_all(bind=engine)
+# Initialize database schema tables only when explicitly enabled (local dev/test)
+if settings.AUTO_CREATE_TABLES:
+    Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -51,16 +53,19 @@ app = FastAPI(
 )
 
 # Apply middlewares
+app.add_middleware(ObservabilityMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
-app.add_middleware(
-    CORSMiddleware,
+cors_kwargs = dict(
     allow_origins=settings.BACKEND_CORS_ORIGINS,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+if settings.BACKEND_CORS_ORIGIN_REGEX:
+    cors_kwargs["allow_origin_regex"] = settings.BACKEND_CORS_ORIGIN_REGEX
+
+app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 # Mount primary API router
 app.include_router(api_router, prefix=settings.API_V1_STR)
@@ -80,6 +85,11 @@ def api_v1_redoc_alias():
 @app.get("/api/v1/openapi.json", include_in_schema=False)
 def api_v1_openapi_alias():
     return RedirectResponse(url="/openapi.json")
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics():
+    return Response(content=metrics_registry.render_prometheus(), media_type="text/plain; version=0.0.4")
 
 
 @app.get("/")

@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 from app.models.tenant import Tenant
@@ -24,6 +25,8 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 
 @pytest.fixture(scope="function")
 def db() -> Generator[Session, None, None]:
+    prev_mock = settings.ALLOW_MOCK_SCANNERS
+    settings.ALLOW_MOCK_SCANNERS = True
     Base.metadata.create_all(bind=engine)
     session = TestingSessionLocal()
     try:
@@ -31,6 +34,7 @@ def db() -> Generator[Session, None, None]:
     finally:
         session.close()
         Base.metadata.drop_all(bind=engine)
+        settings.ALLOW_MOCK_SCANNERS = prev_mock
 
 
 @pytest.fixture(scope="function")

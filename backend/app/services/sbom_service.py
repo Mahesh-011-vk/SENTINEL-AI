@@ -5,13 +5,14 @@ from sqlalchemy.orm import Session
 from app.models.project import Project
 from app.models.asset import Asset, AssetType
 from app.models.finding import Finding, FindingCategory
+from app.models.intelligence import AssetComponent
 
 
 class SBOMService:
     """
-    Phase 10 — Software Bill of Materials (SBOM) Generator.
-    Produces industry-standard CycloneDX 1.5 JSON SBOM representing
-    inventoried software components, dependencies, licenses, and vulnerabilities.
+    Software Bill of Materials (SBOM) Generator.
+    Produces CycloneDX 1.5 JSON SBOM combining inventoried assets,
+    discovered package components (with real PURLs/versions), and linked SCA vulnerabilities.
     """
 
     @classmethod
@@ -21,6 +22,14 @@ class SBOMService:
             raise ValueError(f"Project {project_id} not found")
 
         assets: List[Asset] = db.query(Asset).filter(Asset.project_id == project_id).all()
+        discovered_pkgs: List[AssetComponent] = (
+            db.query(AssetComponent)
+            .filter(
+                AssetComponent.project_id == project_id,
+                AssetComponent.component_type == "PACKAGE",
+            )
+            .all()
+        )
         sca_findings: List[Finding] = db.query(Finding).filter(
             Finding.project_id == project_id,
             Finding.category == FindingCategory.SCA
@@ -29,17 +38,19 @@ class SBOMService:
         now_iso = datetime.now(timezone.utc).isoformat()
         bom_serial = f"urn:uuid:{uuid.uuid4()}"
 
-        # Build components list
         components = []
         vulnerabilities = []
+        seen_purls = set()
 
         for asset in assets:
             comp_type = "application" if asset.asset_type in (AssetType.WEB_APPLICATION, AssetType.REPOSITORY) else "container"
+            purl = f"pkg:generic/{asset.name.lower().replace(' ', '-')}"
+            seen_purls.add(purl)
             components.append({
                 "type": comp_type,
                 "name": asset.name,
                 "version": "1.0.0",
-                "purl": f"pkg:generic/{asset.name.lower().replace(' ', '-')}",
+                "purl": purl,
                 "properties": [
                     {"name": "environment", "value": asset.environment.value},
                     {"name": "criticality", "value": asset.business_criticality.value},
@@ -48,8 +59,23 @@ class SBOMService:
                 ]
             })
 
+        for pkg in discovered_pkgs:
+            purl = pkg.purl or f"pkg:{(pkg.ecosystem or 'generic').lower()}/{pkg.name}@{pkg.version or 'unknown'}"
+            if purl in seen_purls:
+                continue
+            seen_purls.add(purl)
+            components.append({
+                "type": "library",
+                "name": pkg.name,
+                "version": pkg.version or "unknown",
+                "purl": purl,
+                "properties": [
+                    {"name": "ecosystem", "value": pkg.ecosystem or "unknown"},
+                    {"name": "source_file", "value": pkg.source_file or "manifest"},
+                ],
+            })
+
         for finding in sca_findings:
-            # Map dependency coordinates
             snippet = finding.evidence[0].sanitized_snippet if finding.evidence else "unknown"
             vulnerabilities.append({
                 "id": finding.scanner_rule_id,
@@ -82,7 +108,7 @@ class SBOMService:
                     {
                         "vendor": "SentinelAI",
                         "name": "SentinelAI Security Intelligence Platform",
-                        "version": "1.0.0"
+                        "version": "1.1.0"
                     }
                 ],
                 "component": {

@@ -1,18 +1,16 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:16-alpine
     container_name: sentinelai-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: sentinel_user
-      POSTGRES_PASSWORD: sentinel_password
-      POSTGRES_DB: sentinelai
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_dev_password_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinelai}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sentinel_user -d sentinelai"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinel_user} -d ${POSTGRES_DB:-sentinelai}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -46,10 +44,13 @@ services:
       redis:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql://sentinel_user:sentinel_password@postgres:5432/sentinelai
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-sentinel_user}:${POSTGRES_PASSWORD:-sentinel_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-sentinelai}
       - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=09d25e094faa6ca2556c818166b7a9563b93f7099f6f0f4caa6cf63b88e8d3e7
-      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env before starting}
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - AUTO_CREATE_TABLES=false
+      - ALLOW_MOCK_SCANNERS=false
+      - USE_CELERY_WORKER=true
     ports:
       - "8000:8000"
     networks:
@@ -58,20 +59,22 @@ services:
 
   worker:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: infra/docker/worker.Dockerfile
     container_name: sentinelai-worker
     restart: unless-stopped
-    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "-Q", "scans,dast", "--loglevel=info", "--concurrency=2"]
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql://sentinel_user:sentinel_password@postgres:5432/sentinelai
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-sentinel_user}:${POSTGRES_PASSWORD:-sentinel_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-sentinelai}
       - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=09d25e094faa6ca2556c818166b7a9563b93f7099f6f0f4caa6cf63b88e8d3e7
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env before starting}
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - ALLOW_MOCK_SCANNERS=false
     networks:
       - sentinel-internal
 

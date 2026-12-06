@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent
-from app.models.user import User
+from app.api.deps import get_db, get_client_ip, get_user_agent, require_roles
+from app.models.user import User, UserRole
 from app.models.finding import Finding
 from app.schemas.risk import RiskCalculationInput, RiskExplanationResponse
 from app.services.risk_service import DeterministicRiskEngine
@@ -14,7 +14,7 @@ router = APIRouter()
 @router.post("/calculate", response_model=RiskExplanationResponse)
 def simulate_risk_calculation(
     payload: RiskCalculationInput,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN]))
 ):
     """
     Simulate transparent risk engine scoring without persisting.
@@ -42,7 +42,7 @@ def simulate_risk_calculation(
 def recalculate_finding_risk(
     finding_id: str,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """

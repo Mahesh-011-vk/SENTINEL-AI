@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from sqlalchemy import String, ForeignKey, Enum, DateTime, Text, Float, Integer
+from sqlalchemy import String, ForeignKey, Enum, DateTime, Text, Float, Integer, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base, TimestampMixin, generate_uuid
 
@@ -71,6 +71,17 @@ class Finding(Base, TimestampMixin):
     status: Mapped[FindingStatus] = mapped_column(Enum(FindingStatus), default=FindingStatus.OPEN, nullable=False, index=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    # Website & Enterprise Evidence Provenance
+    detection_method: Mapped[str] = mapped_column(String(50), default="STATIC_OR_RULE", nullable=True)
+    validation_status: Mapped[str] = mapped_column(String(40), default="DETECTED", nullable=True)
+    confidence: Mapped[str] = mapped_column(String(20), default="MEDIUM", nullable=True)
+    affected_url: Mapped[str] = mapped_column(String(2048), nullable=True)
+    http_evidence_json: Mapped[dict] = mapped_column(JSON, nullable=True)
+    business_impact: Mapped[str] = mapped_column(Text, nullable=True)
+    technical_impact: Mapped[str] = mapped_column(Text, nullable=True)
+    remediation_guidance: Mapped[str] = mapped_column(Text, nullable=True)
+    references_json: Mapped[list] = mapped_column(JSON, nullable=True)
     
     duplicate_group_id: Mapped[str] = mapped_column(String(36), ForeignKey("duplicate_groups.id"), nullable=True)
 

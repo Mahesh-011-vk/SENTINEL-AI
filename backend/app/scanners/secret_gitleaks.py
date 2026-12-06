@@ -1,11 +1,12 @@
 import json
 import shutil
-import subprocess
 import time
 import hashlib
 import tempfile
 import os
 from typing import Optional, Dict, Any, Tuple
+from app.config import settings
+from app.core.sandbox import SandboxedSubprocessRunner
 from app.scanners.base import BaseScannerAdapter, ScannerResult, NormalizedFindingData
 from app.scanners.mock_adapter import MockScannerAdapter
 from app.models.scan import ScannerName, ScannerExecutionStatus
@@ -16,7 +17,7 @@ from app.core.redactor import SecretRedactor
 class GitleaksSecretAdapter(BaseScannerAdapter):
     """
     Adapter integrating Gitleaks for secret detection and credential exposure.
-    Redacts 100% of detected sensitive values prior to persistence.
+    Executes inside SandboxedSubprocessRunner and redacts 100% of sensitive values.
     """
 
     def __init__(self):
@@ -31,8 +32,10 @@ class GitleaksSecretAdapter(BaseScannerAdapter):
         if not self._binary:
             return False, "Gitleaks CLI not installed on host"
         try:
-            res = subprocess.run([self._binary, "version"], capture_output=True, text=True, timeout=5)
-            return True, res.stdout.strip()
+            res = SandboxedSubprocessRunner.run([self._binary, "version"], timeout_seconds=10)
+            if res.returncode == 0 and res.stdout.strip():
+                return True, res.stdout.strip()
+            return False, res.stderr.strip() or "Gitleaks check failed"
         except Exception as e:
             return False, f"Failed checking Gitleaks: {str(e)}"
 
@@ -44,7 +47,18 @@ class GitleaksSecretAdapter(BaseScannerAdapter):
     ) -> ScannerResult:
         is_avail, ver = self.check_availability()
         if not is_avail:
-            return self._mock.scan(target, timeout_seconds, options)
+            if settings.ALLOW_MOCK_SCANNERS:
+                return self._mock.scan(target, timeout_seconds, options)
+            return ScannerResult(
+                scanner_name=self.name,
+                scanner_version=ver,
+                status=ScannerExecutionStatus.SKIPPED,
+                exit_code=127,
+                execution_time_seconds=0.0,
+                error_log="Gitleaks binary not installed on worker and ALLOW_MOCK_SCANNERS is disabled.",
+                findings=[],
+                is_emulated=False
+            )
 
         start_time = time.time()
         with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as report_tmp:
@@ -61,54 +75,31 @@ class GitleaksSecretAdapter(BaseScannerAdapter):
         ]
 
         try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                shell=False
-            )
-        except subprocess.TimeoutExpired:
-            if os.path.exists(report_path):
-                os.remove(report_path)
-            return ScannerResult(
-                scanner_name=self.name,
-                scanner_version=ver,
-                status=ScannerExecutionStatus.TIMEOUT,
-                exit_code=124,
-                execution_time_seconds=float(timeout_seconds),
-                error_log=f"Gitleaks execution timed out after {timeout_seconds} seconds.",
-                findings=[]
-            )
-        except Exception as e:
-            if os.path.exists(report_path):
-                os.remove(report_path)
-            return ScannerResult(
-                scanner_name=self.name,
-                scanner_version=ver,
-                status=ScannerExecutionStatus.FAILED,
-                exit_code=1,
-                execution_time_seconds=round(time.time() - start_time, 3),
-                error_log=f"Failed executing Gitleaks: {str(e)}",
-                findings=[]
-            )
+            proc = SandboxedSubprocessRunner.run(cmd, timeout_seconds=timeout_seconds)
+            if proc.timed_out:
+                return ScannerResult(
+                    scanner_name=self.name,
+                    scanner_version=ver,
+                    status=ScannerExecutionStatus.TIMEOUT,
+                    exit_code=124,
+                    execution_time_seconds=float(timeout_seconds),
+                    error_log=f"Gitleaks execution timed out after {timeout_seconds} seconds.",
+                    findings=[]
+                )
 
-        findings = []
-        try:
+            findings = []
             if os.path.exists(report_path) and os.path.getsize(report_path) > 0:
                 with open(report_path, "r", encoding="utf-8") as f:
                     raw_data = json.load(f)
-                    
+
                 for item in raw_data:
                     rule_id = item.get("RuleID", "generic-secret")
                     file_path = item.get("File", target)
                     start_line = item.get("StartLine", 1)
                     end_line = item.get("EndLine", 1)
                     match_snippet = item.get("Match", "")
-                    
-                    # 100% secret redaction
+
                     sanitized_snippet = SecretRedactor.redact(match_snippet)
-                    
                     fp_raw = f"SECRET:{rule_id}:{file_path}:{start_line}"
                     fp = hashlib.sha256(fp_raw.encode("utf-8")).hexdigest()
 
@@ -128,16 +119,17 @@ class GitleaksSecretAdapter(BaseScannerAdapter):
                         end_line=end_line,
                         sanitized_evidence=sanitized_snippet
                     ))
+
+            return ScannerResult(
+                scanner_name=self.name,
+                scanner_version=ver,
+                status=ScannerExecutionStatus.SUCCESS if proc.returncode == 0 else ScannerExecutionStatus.FAILED,
+                exit_code=proc.returncode,
+                execution_time_seconds=round(time.time() - start_time, 3),
+                error_log=proc.stderr[:1000] if proc.returncode != 0 else None,
+                findings=findings,
+                is_emulated=False
+            )
         finally:
             if os.path.exists(report_path):
                 os.remove(report_path)
-
-        return ScannerResult(
-            scanner_name=self.name,
-            scanner_version=ver,
-            status=ScannerExecutionStatus.SUCCESS,
-            exit_code=proc.returncode,
-            execution_time_seconds=round(time.time() - start_time, 3),
-            findings=findings,
-            is_emulated=False
-        )

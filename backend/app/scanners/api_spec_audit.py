@@ -41,9 +41,7 @@ class APISpecAuditAdapter(BaseScannerAdapter):
         # 1. Check if target is a URL
         if target.startswith("http://") or target.startswith("https://"):
             try:
-                TargetSecurityValidator.validate_target_url(target)
-                import httpx
-                resp = httpx.get(target, timeout=10.0, follow_redirects=False)
+                resp = TargetSecurityValidator.safe_http_get(target, timeout_seconds=10.0)
                 if resp.status_code != 200:
                     return None, f"HTTP error {resp.status_code} fetching API spec"
                 raw_text = resp.text

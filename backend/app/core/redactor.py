@@ -50,10 +50,15 @@ class SecretRedactor:
             "JWT_TOKEN",
             re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
         ),
-        # Generic Secret/Password assignments
+        # Generic Secret/Password assignments (quoted)
         (
             "GENERIC_SECRET",
             re.compile(r"(?i)(?:password|passwd|pwd|secret|api_key|apikey|auth_token|access_token|client_secret)\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]")
+        ),
+        # Unquoted .env-style secret assignments
+        (
+            "ENV_SECRET",
+            re.compile(r"(?im)^(?:[A-Z0-9_]*?(?:PASSWORD|PASSWD|SECRET|API_KEY|TOKEN|PRIVATE_KEY))\s*=\s*([^\s'\"#]{8,})$")
         ),
         # Database URIs with embedded passwords
         (

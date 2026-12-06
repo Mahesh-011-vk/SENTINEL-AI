@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent
-from app.models.user import User
+from app.api.deps import get_db, get_client_ip, get_user_agent, require_roles
+from app.models.user import User, UserRole
 from app.models.finding import Finding
 from app.schemas.ai import AIExplanationResponse
 from app.agents.llm_client import llm_client
 from app.core.permissions import verify_tenant_isolation
+from app.core.redactor import SecretRedactor
 from app.services.audit_service import AuditService
 
 router = APIRouter()
@@ -15,7 +16,7 @@ router = APIRouter()
 def explain_finding_and_propose_remediation(
     finding_id: str,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """
@@ -28,14 +29,13 @@ def explain_finding_and_propose_remediation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found")
     verify_tenant_isolation(current_user, finding.project.tenant_id)
 
-    # Get sanitized evidence snippet
     snippet = ""
     if finding.evidence:
-        snippet = finding.evidence[0].sanitized_snippet
+        snippet = SecretRedactor.redact(finding.evidence[0].sanitized_snippet)
 
     explanation = llm_client.generate_remediation_explanation(
         finding_id=finding.id,
-        title=finding.title,
+        title=SecretRedactor.redact(finding.title),
         category=finding.category.value,
         cwe_id=finding.cwe_id,
         scanner_rule_id=finding.scanner_rule_id,

@@ -35,14 +35,15 @@ jobs:
           pip install ruff
           ruff check backend/ --config ruff.toml
 
-      - name: Validate Database Migrations & Seed Data
+      - name: Validate Database Migrations & Seed Data (SQLite)
         run: |
           cd backend
           alembic upgrade head
           cd ..
           PYTHONPATH=backend python backend/app/seed.py
+          PYTHONPATH=backend python backend/tests/verify_e2e.py
 
-      - name: Run Pytest Test Suite (41 Tests)
+      - name: Run Pytest Test Suite
         run: |
           PYTHONPATH=backend pytest -v backend/tests
 
@@ -50,8 +51,63 @@ jobs:
         run: |
           PYTHONPATH=backend python backend/tests/verify_e2e.py
 
+  postgres-integration:
+    name: PostgreSQL Migrations, RLS & Seeder Validation
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sentinel_user
+          POSTGRES_PASSWORD: sentinel_ci_password
+          POSTGRES_DB: sentinelai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run Alembic Migrations & Seed Against PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql://sentinel_user:sentinel_ci_password@localhost:5432/sentinelai_test
+          REDIS_URL: redis://localhost:6379/0
+          SECRET_KEY: ci_test_only_random_secret_key_at_least_32_characters_long
+          ENVIRONMENT: staging
+        run: |
+          cd backend
+          alembic upgrade head
+          cd ..
+          PYTHONPATH=backend python backend/app/seed.py
+          PYTHONPATH=backend python backend/tests/verify_e2e.py
+
   frontend-build:
-    name: Frontend Build & Typecheck
+    name: Frontend Lint, Typecheck & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source Code
@@ -68,6 +124,9 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Type Check & Build Next.js
+      - name: Lint, Typecheck & Build Next.js
         working-directory: frontend
-        run: npm run build
+        run: |
+          npm run lint
+          npx tsc --noEmit
+          npm run build

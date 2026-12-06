@@ -1,0 +1,13 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Controlled Vulnerable Fixture API", "version": "1.0.0" },
+  "servers": [{ "url": "http://api.vuln-fixture.example.com" }],
+  "paths": {
+    "/orders": {
+      "post": {
+        "parameters": [{ "name": "api_key", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Created" } }
+      }
+    }
+  }
+}

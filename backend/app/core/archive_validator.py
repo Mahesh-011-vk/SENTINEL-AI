@@ -1,4 +1,5 @@
 import os
+import stat
 import zipfile
 from pathlib import Path
 from typing import List
@@ -13,13 +14,16 @@ class ArchiveSecurityError(Exception):
 class ArchiveSecurityValidator:
     """
     Safely inspects and extracts untrusted source code archives, preventing
-    Zip Slip, directory traversal, symlink escapes, and zip bomb resource exhaustion.
+    Zip Slip, directory traversal, symlink escapes, and spoofed-header zip bombs.
     """
+
+    CHUNK_SIZE = 65536
 
     @classmethod
     def validate_and_extract_zip(cls, archive_path: str, extract_to: str) -> List[str]:
         """
         Safely validate and extract a zip file to the target directory.
+        Counts actual decompressed bytes during streaming to defeat spoofed headers.
         Returns a list of extracted file paths.
         """
         extract_dir = Path(extract_to).resolve()
@@ -33,7 +37,7 @@ class ArchiveSecurityValidator:
         total_files = 0
 
         try:
-            with zipfile.ZipFile(archive_path, 'r') as zf:
+            with zipfile.ZipFile(archive_path, "r") as zf:
                 for member in zf.infolist():
                     total_files += 1
                     if total_files > settings.MAX_ARCHIVE_FILES:
@@ -41,29 +45,49 @@ class ArchiveSecurityValidator:
                             f"Archive file count exceeded safe limit ({settings.MAX_ARCHIVE_FILES} files)."
                         )
 
-                    total_uncompressed_bytes += member.file_size
-                    if total_uncompressed_bytes > settings.MAX_ARCHIVE_SIZE_BYTES:
-                        raise ArchiveSecurityError(
-                            f"Archive uncompressed size exceeded safe limit ({settings.MAX_ARCHIVE_SIZE_BYTES} bytes)."
-                        )
+                    # Reject symlinks encoded in POSIX external attributes
+                    unix_mode = member.external_attr >> 16
+                    if stat.S_ISLNK(unix_mode):
+                        raise ArchiveSecurityError(f"Symlink entry prohibited in archive: {member.filename}")
 
-                    # Directory traversal check
+                    # Directory traversal and absolute/drive path checks
                     filename = member.filename
-                    if ".." in filename or filename.startswith("/") or filename.startswith("\\"):
+                    normalized_parts = filename.replace("\\", "/").split("/")
+                    if (
+                        ".." in normalized_parts
+                        or filename.startswith("/")
+                        or filename.startswith("\\")
+                        or (len(normalized_parts[0]) >= 2 and normalized_parts[0][1] == ":")
+                    ):
                         raise ArchiveSecurityError(f"Directory traversal detected in archive entry: {filename}")
 
-                    # Resolve destination path
                     target_path = (extract_dir / filename).resolve()
-                    if not str(target_path).startswith(str(extract_dir)):
+                    if target_path != extract_dir and not target_path.is_relative_to(extract_dir):
                         raise ArchiveSecurityError(f"Entry resolves outside target extraction directory: {filename}")
 
-                    # Extract file safely
                     if member.is_dir():
                         os.makedirs(target_path, exist_ok=True)
                     else:
+                        if total_uncompressed_bytes + member.file_size > settings.MAX_ARCHIVE_SIZE_BYTES:
+                            raise ArchiveSecurityError(
+                                f"Archive uncompressed size exceeded safe limit ({settings.MAX_ARCHIVE_SIZE_BYTES} bytes)."
+                            )
+
                         os.makedirs(target_path.parent, exist_ok=True)
                         with zf.open(member) as source, open(target_path, "wb") as target:
-                            target.write(source.read())
+                            while True:
+                                chunk = source.read(cls.CHUNK_SIZE)
+                                if not chunk:
+                                    break
+                                total_uncompressed_bytes += len(chunk)
+                                if total_uncompressed_bytes > settings.MAX_ARCHIVE_SIZE_BYTES:
+                                    target.close()
+                                    if os.path.exists(target_path):
+                                        os.remove(target_path)
+                                    raise ArchiveSecurityError(
+                                        f"Archive uncompressed stream exceeded safe limit ({settings.MAX_ARCHIVE_SIZE_BYTES} bytes)."
+                                    )
+                                target.write(chunk)
                         extracted_files.append(str(target_path))
 
         except zipfile.BadZipFile as e:

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent
-from app.models.user import User
+from app.api.deps import get_db, get_current_user, get_client_ip, get_user_agent, require_roles
+from app.models.user import User, UserRole
 from app.models.project import Project
 from app.models.report import Report, ReportType
 from app.schemas.report import ReportGenerateRequest, ReportResponse
@@ -17,10 +17,12 @@ def generate_report(
     project_id: str,
     payload: ReportGenerateRequest,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ENGINEER, UserRole.SECURITY_ADMIN, UserRole.SUPERADMIN])),
     db: Session = Depends(get_db)
 ):
     """Generate an authorized compliance security report (PDF or JSON)."""
+    if payload.project_id and payload.project_id != project_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Path project_id does not match request body")
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")

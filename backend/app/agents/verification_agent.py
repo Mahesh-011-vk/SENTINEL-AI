@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from app.models.finding import Finding, FindingStatus
-from app.models.scan import ScanJob, ScanStatus
+from app.models.scan import ScanJob, ScanStatus, ScannerExecutionStatus
 from app.models.verification import VerificationRecord, VerificationOutcome
 
 
@@ -9,7 +9,8 @@ class VerificationAgent:
     """
     Agent 11 — Verification Agent
     Coordinates automated verification of resolved findings following a fix reassessment scan.
-    A missing result is verified only if the scanner executed cleanly.
+    A missing result is verified only if the scan belongs to the same asset/project
+    and the originating scanner executed cleanly.
     """
 
     @classmethod
@@ -27,6 +28,9 @@ class VerificationAgent:
         if not scan:
             raise ValueError(f"ScanJob {verification_scan_id} not found")
 
+        if scan.project_id != finding.project_id or scan.asset_id != finding.asset_id:
+            raise ValueError("Verification scan does not match finding project and asset")
+
         # Check if the scan completed
         if scan.status not in (ScanStatus.COMPLETED, ScanStatus.PARTIAL_SUCCESS):
             record = VerificationRecord(
@@ -39,9 +43,30 @@ class VerificationAgent:
             db.commit()
             return record
 
+        # When execution records exist, require originating scanner to have completed cleanly
+        if scan.executions:
+            matching_success = any(
+                ex.scanner_name.value == finding.scanner_name and ex.status == ScannerExecutionStatus.SUCCESS
+                for ex in scan.executions
+            )
+            if not matching_success:
+                record = VerificationRecord(
+                    finding_id=finding.id,
+                    scan_job_id=scan.id,
+                    outcome=VerificationOutcome.INCONCLUSIVE,
+                    comparison_notes=(
+                        f"Verification scan {scan.id} did not cleanly execute originating scanner "
+                        f"'{finding.scanner_name}'; fix cannot be deterministically verified."
+                    )
+                )
+                db.add(record)
+                db.commit()
+                return record
+
         # Check if the finding's fingerprint was detected in the new scan
         still_present = db.query(Finding).filter(
             Finding.project_id == finding.project_id,
+            Finding.asset_id == finding.asset_id,
             Finding.scan_job_id == scan.id,
             Finding.fingerprint == finding.fingerprint
         ).first()

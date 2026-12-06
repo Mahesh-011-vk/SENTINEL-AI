@@ -1,12 +1,13 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Any, Dict, Optional, List
 from pydantic import BaseModel, ConfigDict
-from app.models.scan import ScanType, ScanStatus, ScannerName, ScannerExecutionStatus
+from app.models.scan import AssessmentMode, ScanType, ScanStatus, ScannerName, ScannerExecutionStatus
 
 
 class ScanJobCreate(BaseModel):
     asset_id: str
     scan_type: ScanType = ScanType.FULL
+    assessment_mode: Optional[AssessmentMode] = None
 
 
 class ScannerExecutionResponse(BaseModel):
@@ -30,8 +31,10 @@ class ScanJobResponse(BaseModel):
     asset_id: str
     triggered_by_id: str
     scan_type: ScanType
+    assessment_mode: AssessmentMode
     status: ScanStatus
     error_message: Optional[str] = None
+    coverage_summary_json: Optional[Dict[str, Any]] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     created_at: datetime

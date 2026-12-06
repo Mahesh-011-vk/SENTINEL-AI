@@ -5,7 +5,7 @@ from app.models.report import ReportType
 
 
 class ReportGenerateRequest(BaseModel):
-    project_id: str
+    project_id: Optional[str] = None
     report_type: ReportType = ReportType.JSON
     title: Optional[str] = None
 

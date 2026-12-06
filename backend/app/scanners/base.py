@@ -28,6 +28,15 @@ class NormalizedFindingData(BaseModel):
     end_line: Optional[int] = None
     sanitized_evidence: str
     raw_hash: Optional[str] = None
+    detection_method: str = "STATIC_OR_RULE"
+    validation_status: str = "DETECTED"
+    confidence: str = "MEDIUM"
+    affected_url: Optional[str] = None
+    http_evidence: Optional[Dict[str, Any]] = None
+    business_impact: Optional[str] = None
+    technical_impact: Optional[str] = None
+    remediation_guidance: Optional[str] = None
+    references: List[str] = []
 
 
 class ScannerResult(BaseModel):

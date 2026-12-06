@@ -1,85 +1,194 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
 
 @layer base {
   :root {
-    --background: #F8F6F0;
-    --foreground: #1E252B;
-    --card: #FFFFFF;
-    --card-border: #E8E2D5;
-    --primary: #0D6E48;
-    --primary-hover: #0A5839;
-    --gold: #C59A45;
-    --gold-dark: #A57424;
-    --font-serif: var(--font-serif), "Playfair Display", Georgia, serif;
-    --font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --background: #968677;
+    --foreground: #1F1D1A;
+    --card: #F8F4ED;
+    --card-warm: #EFE9DF;
+    --card-border: #D9D1C4;
+    --primary: #46583E;
+    --primary-hover: #374730;
+    --crimson: #B8392D;
+    --espresso: #23211E;
+    --pewter: #C9C9C5;
+    --taupe-muted: #5C544C;
+    --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
 }
 
 body {
-  background-color: #F8F6F0;
-  color: #1E252B;
+  background:
+    radial-gradient(ellipse 85% 65% at 88% 10%, rgba(235, 224, 210, 0.36), transparent 60%),
+    radial-gradient(ellipse 80% 70% at 12% 88%, rgba(44, 34, 26, 0.42), transparent 62%),
+    linear-gradient(135deg, #A99A8A 0%, #928273 48%, #796A5D 100%);
+  background-attachment: fixed;
+  color: #1F1D1A;
   font-family: var(--font-sans);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-serif-luxury {
   font-family: var(--font-serif);
+  letter-spacing: -0.01em;
 }
 
-/* Claymorphic and tactile luxury card */
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Studio Accessible Focus Indicator (WCAG 2.4.7) */
+:where(a:any-link, button, input, select, textarea):focus-visible {
+  outline: 2.5px solid #23211E;
+  outline-offset: 2px;
+}
+
+/* Image-1 Editorial Bento Surfaces */
 .clay-card {
-  background: #FFFFFF;
-  border: 1px solid #E8E2D5;
-  border-radius: 1.25rem;
-  box-shadow: 0 10px 25px -5px rgba(28, 39, 60, 0.05), 0 2px 6px -1px rgba(28, 39, 60, 0.02);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #F8F4ED;
+  border: 1px solid #DDD5C8;
+  border-radius: 1.35rem;
+  box-shadow: 0 12px 28px -12px rgba(34, 26, 20, 0.16), 0 2px 6px -2px rgba(34, 26, 20, 0.06);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .clay-card:hover {
-  box-shadow: 0 16px 32px -4px rgba(28, 39, 60, 0.08), 0 4px 10px -2px rgba(28, 39, 60, 0.03);
-  transform: translateY(-1px);
+  box-shadow: 0 18px 34px -12px rgba(34, 26, 20, 0.22);
 }
 
 .clay-card-flat {
-  background: #FFFFFF;
-  border: 1px solid #E8E2D5;
-  border-radius: 1.25rem;
-  box-shadow: 0 4px 12px -2px rgba(28, 39, 60, 0.03);
+  background: #F8F4ED;
+  border: 1px solid #DDD5C8;
+  border-radius: 1.35rem;
 }
 
 .clay-card-warm {
-  background: #FAF7F0;
-  border: 1px solid #E6E0D2;
-  border-radius: 1.25rem;
+  background: #EFE9DF;
+  border: 1px solid #DBD3C5;
+  border-radius: 1.15rem;
 }
 
-/* Glassmorphic floating surfaces */
+/* Image-1 Accent Bento Cards (Forest Olive, Terracotta Crimson, Espresso Charcoal) */
+.bento-sage {
+  background: linear-gradient(160deg, #4D6044 0%, #3E4F36 100%);
+  color: #F7F3EB;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 1.35rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 14px 28px -10px rgba(28, 36, 24, 0.35);
+}
+
+.bento-crimson {
+  background: linear-gradient(160deg, #C34235 0%, #A93025 100%);
+  color: #FAF6F0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 1.35rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 28px -10px rgba(95, 24, 18, 0.38);
+}
+
+.bento-espresso {
+  background: linear-gradient(155deg, #2B2824 0%, #1F1D1A 100%);
+  color: #F4EFE7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 1.35rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 28px -10px rgba(20, 17, 14, 0.45);
+}
+
+.bento-frame {
+  background: rgba(233, 229, 222, 0.84);
+  backdrop-filter: blur(22px) saturate(125%);
+  border: 1.5px solid rgba(255, 255, 255, 0.56);
+  border-radius: 1.75rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 28px 64px -18px rgba(32, 24, 18, 0.42);
+}
+
+/* Image-2 Tactile Translucent Frosted Glass Surfaces & Tabs */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px);
-  border: 1px solid #E8E2D5;
-  box-shadow: 0 12px 30px -6px rgba(28, 39, 60, 0.06);
+  background: rgba(52, 44, 37, 0.42);
+  backdrop-filter: blur(22px) saturate(135%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 30px -10px rgba(28, 20, 14, 0.35);
 }
 
 .glass-panel-subtle {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(8px);
-  border: 1px solid #ECE7DC;
+  background: rgba(255, 252, 247, 0.24);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 -2px 6px rgba(255, 255, 255, 0.25), 0 10px 24px -10px rgba(34, 25, 18, 0.28);
 }
 
-/* Tactile Pill Buttons */
-.btn-emerald {
-  background: #0D6E48;
+.glass-tab-rail {
+  background: rgba(45, 38, 32, 0.28);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 2px rgba(20, 15, 10, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.glass-tab {
+  color: rgba(250, 246, 240, 0.88);
+  border: 1px solid transparent;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-tab:hover {
+  background: rgba(255, 252, 247, 0.14);
   color: #FFFFFF;
+}
+
+.glass-tab-active {
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.34) 0%, rgba(255, 250, 244, 0.18) 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 -2px 8px rgba(255, 255, 255, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 10px 22px -6px rgba(28, 20, 14, 0.42);
+}
+
+.glass-control {
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.28) 0%, rgba(255, 250, 244, 0.16) 100%);
+  backdrop-filter: blur(14px);
+  color: #FAF6F0;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 -2px 6px rgba(255, 255, 255, 0.38),
+    0 8px 18px -6px rgba(28, 20, 14, 0.34);
+  transition: all 0.18s ease;
+}
+
+.glass-control:hover {
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.38) 0%, rgba(255, 250, 244, 0.24) 100%);
+  border-color: rgba(255, 255, 255, 0.68);
+}
+
+/* Primary Action Pill — Image-1 Forest Olive */
+.btn-emerald {
+  background: linear-gradient(180deg, #4E6245 0%, #3E5037 100%);
+  color: #FAF6F0;
   font-weight: 600;
   border-radius: 9999px;
-  box-shadow: 0 6px 16px -2px rgba(13, 110, 72, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 20px -4px rgba(34, 44, 28, 0.38);
   transition: all 0.2s ease;
 }
 
 .btn-emerald:hover {
-  background: #0A5839;
-  box-shadow: 0 8px 20px -2px rgba(13, 110, 72, 0.36);
+  background: linear-gradient(180deg, #43563B 0%, #33432C 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 10px 24px -4px rgba(34, 44, 28, 0.45);
   transform: translateY(-1px);
 }
 
@@ -87,32 +196,44 @@ body {
   transform: translateY(0);
 }
 
+/* Secondary Frosted Stone Pill (Image-2 Glass Tactile Feel on Light Stone) */
 .btn-clay {
-  background: #FFFFFF;
-  border: 1px solid #DFD8CB;
-  color: #1E252B;
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.92) 0%, rgba(242, 236, 227, 0.88) 100%);
+  backdrop-filter: blur(10px);
+  border: 1px solid #CFC6B8;
+  color: #1F1D1A;
   border-radius: 9999px;
-  box-shadow: 0 2px 6px -1px rgba(28, 39, 60, 0.04);
-  transition: all 0.2s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 3px rgba(150, 134, 118, 0.14),
+    0 4px 12px -4px rgba(34, 26, 20, 0.16);
+  transition: all 0.18s ease;
 }
 
 .btn-clay:hover {
-  background: #F8F6F0;
-  border-color: #D3CAB9;
-  box-shadow: 0 4px 10px -1px rgba(28, 39, 60, 0.08);
+  background: #FFFFFF;
+  border-color: #B4A998;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 16px -4px rgba(34, 26, 20, 0.22);
 }
 
-/* Glow and accent shadows */
-.gold-glow {
-  box-shadow: 0 8px 24px -4px rgba(197, 154, 69, 0.25);
+/* Editorial Thin Circular Icon Button (Image 1) */
+.editorial-circle-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+  transition: all 0.18s ease;
 }
 
-.emerald-glow {
-  box-shadow: 0 8px 24px -4px rgba(13, 110, 72, 0.25);
-}
-
-.ruby-glow {
-  box-shadow: 0 8px 24px -4px rgba(220, 38, 38, 0.15);
+.editorial-circle-btn:hover {
+  opacity: 1;
+  transform: scale(1.04);
 }
 
 /* Custom scrollbars */
@@ -121,12 +242,12 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F4F1EA;
+  background: rgba(45, 38, 32, 0.12);
 }
 ::-webkit-scrollbar-thumb {
-  background: #D5CEC1;
+  background: rgba(45, 38, 32, 0.32);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8B0A0;
+  background: rgba(45, 38, 32, 0.5);
 }
